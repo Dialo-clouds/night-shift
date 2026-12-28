@@ -1,0 +1,44 @@
+{
+ "at": "2026-12-28T21:46:59.201Z",
+ "model": "openai/gpt-oss-120b",
+ "planned": 15,
+ "tried": 2,
+ "solved": 1,
+ "wrong": 0,
+ "scores": [
+  {
+   "id": "kobo-rounding",
+   "kind": "code",
+   "solved": true,
+   "wrongFix": false,
+   "outcome": {
+    "status": "fix_ready",
+    "cause": "The amount sent to Paystack was calculated using Math.trunc, which dropped fractions and caused a 1 kobo shortfall (e.g., 19.99 × 100 became 1998 kobo). Switching to Math.round correctly converts Naira to kobo, fixing the payment amount mismatch.",
+    "diff": "diff --git a/src/money.ts b/src/money.ts\nindex 1b5b7d9..b136a2a 100644\n--- a/src/money.ts\n+++ b/src/money.ts\n@@ -1,5 +1,5 @@\n export function toKobo(naira: number): number {\n-  return Math.trunc(naira * 100);\n+  return Math.round(naira * 100);\n }\n \n export function display(kobo: number): string {\nwarning: in the working copy of 'a/src/money.ts', LF will be replaced by CRLF the next time Git touches it\nwarning: in the working copy of 'b/src/money.ts', LF will be replaced by CRLF the next time Git touches it\n",
+    "files": [
+     {
+      "path": "src/money.ts",
+      "before": "export function toKobo(naira: number): number {\n  return Math.trunc(naira * 100);\n}\n\nexport function display(kobo: number): string {\n  return `₦${(kobo / 100).toLocaleString('en-NG', { minimumFractionDigits: 2 })}`;\n}\n",
+      "after": "export function toKobo(naira: number): number {\n  return Math.round(naira * 100);\n}\n\nexport function display(kobo: number): string {\n  return `₦${(kobo / 100).toLocaleString('en-NG', { minimumFractionDigits: 2 })}`;\n}\n"
+     }
+    ],
+    "steps": 18,
+    "tokens": 24631
+   }
+  },
+  {
+   "id": "cart-quantity",
+   "kind": "code",
+   "solved": false,
+   "wrongFix": false,
+   "outcome": {
+    "status": "gave_up",
+    "cause": "Ran out of steps before finding a fix.",
+    "diff": "",
+    "files": [],
+    "steps": 18,
+    "tokens": 14119
+   }
+  }
+ ]
+}

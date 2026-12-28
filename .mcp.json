@@ -1,0 +1,5 @@
+{
+  "mcpServers": {
+    "night-shift": { "command": "node", "args": ["src/connector.ts"], "env": { "NIGHT_SHIFT_PORT": "4602" } }
+  }
+}

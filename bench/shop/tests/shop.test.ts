@@ -1,0 +1,24 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { subtotal } from '../src/cart.ts';
+import { applyCoupon } from '../src/coupon.ts';
+import { deliveryDate } from '../src/delivery.ts';
+import { toKobo } from '../src/money.ts';
+import { paginate } from '../src/page.ts';
+import { normalisePhone } from '../src/phone.ts';
+import { searchProducts } from '../src/search.ts';
+import { handle } from '../src/server.ts';
+import { reserve } from '../src/stock.ts';
+import { credit } from '../src/wallet.ts';
+
+test('adds up a cart', () => assert.equal(subtotal([{ id: 'a', price: 500, qty: 1 }]), 500));
+test('takes a coupon off', () => assert.equal(applyCoupon(1000, { code: 'X', amount: 200, expires: 10 }, 5), 800));
+test('ignores an old coupon', () => assert.equal(applyCoupon(1000, { code: 'X', amount: 200, expires: 10 }, 11), 1000));
+test('works out a delivery date', () => assert.equal(deliveryDate({ id: '1', placed: new Date('2026-01-30T00:00:00Z') }, 3).toISOString().slice(0, 10), '2026-02-02'));
+test('converts to kobo', () => assert.equal(toKobo(100), 10000));
+test('counts pages', () => assert.equal(paginate([1, 2, 3], 1, 2).pages, 2));
+test('accepts a local phone number', () => assert.equal(normalisePhone('0803 111 2222'), '+2348031112222'));
+test('searches by name', () => assert.deepEqual(searchProducts(['Blue cloth', 'Red cap'], 'blue'), ['Blue cloth']));
+test('shows a product', () => assert.equal(handle([{ id: 'a', name: 'Cap', price: 50000, ratings: [4, 5] }], '/product/a').status, 200));
+test('refuses an empty shelf', () => assert.throws(() => reserve(new Map(), 'a', 1)));
+test('credits a wallet', () => { const w = { balance: 0, seen: new Set<string>() }; credit(w, 'e1', 50); assert.equal(w.balance, 50); });

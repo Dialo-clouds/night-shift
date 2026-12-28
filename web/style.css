@@ -1,0 +1,25 @@
+:root { --bg: #11151c; --card: #1a202a; --line: #2c3442; --ink: #eef1f5; --soft: #a5afbd; --lamp: #ffc15e; --ok: #5fd38d; --bad: #ff8a7a; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 system-ui, "Segoe UI", sans-serif; }
+header, main { max-width: 860px; margin: 0 auto; padding: 0 20px; }
+header { padding-top: 40px; }
+h1 { margin: 0; font-size: 1.1rem; color: var(--lamp); }
+#summary { margin: 4px 0 0; font-size: clamp(1.6rem, 5vw, 2.4rem); line-height: 1.2; font-weight: 650; text-wrap: balance; }
+h2 { font-size: 1rem; color: var(--soft); font-weight: 600; margin: 40px 0 12px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px; margin-bottom: 12px; }
+.card.waiting { border-color: var(--lamp); }
+.row { display: flex; flex-wrap: wrap; gap: 4px 16px; justify-content: space-between; align-items: baseline; }
+h3 { margin: 0; font-size: 1.1rem; overflow-wrap: anywhere; }
+p { margin: 8px 0; } .soft { color: var(--soft); font-size: .9rem; }
+.up { color: var(--ok); } .down { color: var(--bad); } .unknown { color: var(--soft); }
+.strip { display: flex; gap: 2px; height: 24px; margin-top: 12px; }
+.strip i { flex: 1; max-width: 12px; border-radius: 2px; background: var(--ok); }
+.strip i.down { background: var(--bad); height: 100%; } .strip i.up { height: 60%; align-self: end; } .strip i.unknown { background: var(--line); }
+pre { background: var(--bg); border-radius: 8px; padding: 12px 0; overflow-x: auto; font: 13px/1.6 Consolas, monospace; }
+pre span { display: block; padding: 0 14px; min-width: max-content; }
+pre .add { background: #17382a; } pre .cut { background: #46231f; }
+.actions { display: flex; gap: 10px; flex-wrap: wrap; }
+button { font: inherit; font-weight: 600; min-height: 44px; padding: 8px 20px; border-radius: 8px; border: 1px solid var(--line); background: none; color: var(--ink); cursor: pointer; }
+button.go { background: var(--lamp); border-color: var(--lamp); color: #221703; }
+button:hover { filter: brightness(1.12); } button:disabled { opacity: .5; cursor: default; }
+:focus-visible { outline: 3px solid var(--lamp); outline-offset: 2px; }

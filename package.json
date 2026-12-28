@@ -1,0 +1,28 @@
+{
+  "name": "night-shift",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "test": "node --test \"test/*.test.ts\"",
+    "typecheck": "tsc --noEmit",
+    "start": "node --env-file-if-exists=.env src/main.ts",
+    "practice": "node --env-file-if-exists=.env src/practice.ts",
+    "connector": "node src/connector.ts",
+    "watch": "node --env-file-if-exists=.env src/watch.ts",
+    "check": "node --env-file-if-exists=.env src/watch.ts --once",
+    "bench": "node --env-file-if-exists=.env bench/run.ts"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "^2.6.0",
+    "@types/node": "^24",
+    "typescript": "^5.9"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "^2.6.0",
+    "zod": "^4.6.7"
+  }
+}

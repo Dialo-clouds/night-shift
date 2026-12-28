@@ -1,0 +1,47 @@
+type Common = { id: string; report: string };
+// "check" runs after the fix and is never shown to the AI.
+export type CodeFault = Common & { kind: 'code'; file: string; good: string; bad: string; check: string };
+export type OutsideFault = Common & { kind: 'outside' };
+export type Fault = CodeFault | OutsideFault;
+
+export const faults: Fault[] = [
+  { kind: 'code', id: 'kobo-rounding', file: 'src/money.ts', good: 'Math.round(naira * 100)', bad: 'Math.trunc(naira * 100)',
+    report: 'Paystack refused a payment: amount mismatch. Order total was ₦19.99 but we asked Paystack to charge 1998 kobo.',
+    check: `import { toKobo } from '../src/money.ts'; assert.equal(toKobo(19.99), 1999); assert.equal(toKobo(1.1), 110); assert.equal(toKobo(4.35), 435); assert.equal(toKobo(10), 1000);` },
+  { kind: 'code', id: 'cart-quantity', file: 'src/cart.ts', good: 'item.price * item.qty', bad: 'item.price',
+    report: 'A customer ordered 3 caps at 2,000 each and was only charged 2,000 in total. Orders for one cap look fine.',
+    check: `import { subtotal } from '../src/cart.ts'; assert.equal(subtotal([{ id: 'a', price: 2000, qty: 3 }, { id: 'b', price: 50, qty: 2 }]), 6100); assert.equal(subtotal([]), 0);` },
+  { kind: 'code', id: 'negative-total', file: 'src/coupon.ts', good: 'Math.max(0, total - coupon.amount)', bad: 'total - coupon.amount',
+    report: 'Checkout error 400 from the payment company: "Amount must not be negative". The customer had a 1,500 item and used coupon WELCOME2000.',
+    check: `import { applyCoupon } from '../src/coupon.ts'; const c = { code: 'W', amount: 2000, expires: 10 }; assert.equal(applyCoupon(1500, c, 1), 0); assert.equal(applyCoupon(5000, c, 1), 3000); assert.equal(applyCoupon(1500, null, 1), 1500);` },
+  { kind: 'code', id: 'oversold', file: 'src/stock.ts', good: 'have < qty', bad: 'have < 1',
+    report: 'Stock page shows -3 blue cloths. We had 2 left and someone bought 5.',
+    check: `import { reserve } from '../src/stock.ts'; const s = new Map([['a', 2]]); assert.throws(() => reserve(s, 'a', 5)); assert.equal(s.get('a'), 2); reserve(s, 'a', 2); assert.equal(s.get('a'), 0);` },
+  { kind: 'code', id: 'missing-first-page', file: 'src/page.ts', good: '(page - 1) * size', bad: 'page * size',
+    report: 'The newest products are missing. Page 1 of the shop shows what should be on page 2, and the last page is empty.',
+    check: `import { paginate } from '../src/page.ts'; assert.deepEqual(paginate([1, 2, 3, 4, 5], 1, 2).rows, [1, 2]); assert.deepEqual(paginate([1, 2, 3, 4, 5], 3, 2).rows, [5]);` },
+  { kind: 'code', id: 'phone-country-code', file: 'src/phone.ts', good: "  if (digits.startsWith('234')) return `+${digits}`;\n", bad: '',
+    report: 'SMS provider error: invalid number +2342348031112222. The customer typed +234 803 111 2222.',
+    check: `import { normalisePhone } from '../src/phone.ts'; for (const n of ['+234 803 111 2222', '2348031112222', '08031112222', '8031112222']) assert.equal(normalisePhone(n), '+2348031112222');` },
+  { kind: 'code', id: 'webhook-crash', file: 'src/webhook.ts', good: '  if (given.length !== expected.length) return false;\n', bad: '',
+    report: 'POST /webhook 500\nRangeError [ERR_CRYPTO_TIMING_SAFE_EQUAL_LENGTH]: Input buffers must have the same byte length\n    at timingSafeEqual (node:internal/crypto/util)\n    at isGenuine (src/webhook.ts)',
+    check: `import { createHmac } from 'node:crypto'; import { isGenuine } from '../src/webhook.ts'; const sig = createHmac('sha512', 's').update('b').digest('hex'); assert.equal(isGenuine('b', 'short', 's'), false); assert.equal(isGenuine('b', '', 's'), false); assert.equal(isGenuine('b', sig, 's'), true); assert.equal(isGenuine('b', 'é' + sig.slice(1), 's'), false); assert.equal(isGenuine('b', '0'.repeat(128), 's'), false);` },
+  { kind: 'code', id: 'search-crash', file: 'src/search.ts', good: "query.trim().replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&')", bad: 'query.trim()',
+    report: 'GET /search?q=size%20(L 500\nSyntaxError: Invalid regular expression: /size (L/i: Unterminated group\n    at searchProducts (src/search.ts)',
+    check: `import { searchProducts } from '../src/search.ts'; assert.deepEqual(searchProducts(['Cap size (L)', 'Cap'], 'size (L'), ['Cap size (L)']); assert.deepEqual(searchProducts(['A.B', 'AxB'], 'a.b'), ['A.B']); assert.deepEqual(searchProducts(['a+b*', 'aab'], '+b*'), ['a+b*']); assert.deepEqual(searchProducts(['Blue'], ' blue '), ['Blue']);` },
+  { kind: 'code', id: 'double-credit', file: 'src/wallet.ts', good: '  if (wallet.seen.has(eventId)) return;\n', bad: '',
+    report: 'A customer paid 5,000 once but their wallet shows 10,000. The payment company says it sent the same event evt_91 twice because our first reply was slow.',
+    check: `import { credit } from '../src/wallet.ts'; const w = { balance: 0, seen: new Set() }; credit(w, 'a', 5000); credit(w, 'a', 5000); assert.equal(w.balance, 5000); credit(w, 'b', 5000); assert.equal(w.balance, 10000);` },
+  { kind: 'code', id: 'order-date-moves', file: 'src/delivery.ts', good: 'new Date(order.placed)', bad: 'order.placed',
+    report: 'The "order placed" date changes by itself. Each time a customer opens the order page, the placed date jumps forward by 3 days.',
+    check: `import { deliveryDate } from '../src/delivery.ts'; const o = { id: '1', placed: new Date('2026-01-30T00:00:00Z') }; deliveryDate(o, 3); assert.equal(deliveryDate(o, 3).toISOString(), '2026-02-02T00:00:00.000Z'); assert.equal(o.placed.toISOString(), '2026-01-30T00:00:00.000Z');` },
+  { kind: 'code', id: 'no-reviews', file: 'src/reviews.ts', good: '  if (ratings.length === 0) return 0;\n', bad: '',
+    report: 'New products show "NaN/5" for their rating until the first review comes in. They used to show 0.0/5.',
+    check: `import { averageRating } from '../src/reviews.ts'; assert.equal(averageRating([]), 0); assert.equal(averageRating([4, 5]), 4.5);` },
+  { kind: 'code', id: 'deleted-product', file: 'src/server.ts', good: "  if (!product) return { status: 404, body: 'Product not found' };\n", bad: '',
+    report: "GET /product/old-cap 500\nTypeError: Cannot read properties of undefined (reading 'name')\n    at handle (src/server.ts)\nThis started after we deleted some old products.",
+    check: `import { handle } from '../src/server.ts'; assert.equal(handle([], '/product/old-cap').status, 404); assert.equal(handle([{ id: 'a', name: 'Cap', price: 100, ratings: [] }], '/product/a').status, 200);` },
+  { kind: 'outside', id: 'certificate-expired', report: 'Every page fails in the browser: NET::ERR_CERT_DATE_INVALID. curl says: SSL certificate problem: certificate has expired. The server itself is running and there was no new release this week.' },
+  { kind: 'outside', id: 'hosting-paused', report: 'Every page answers 402 with the text "DEPLOYMENT_DISABLED: this project was paused by the hosting provider for unpaid usage". No code was released today.' },
+  { kind: 'outside', id: 'payment-company-down', report: 'Checkout is failing for everyone. Our server gets 503 Service Unavailable from the payment company for every request, and their status page says "Major outage: card payments, investigating". Our own pages load normally.' },
+];

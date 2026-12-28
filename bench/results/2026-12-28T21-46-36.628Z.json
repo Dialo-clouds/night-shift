@@ -1,0 +1,29 @@
+{
+ "at": "2026-12-28T21:46:36.628Z",
+ "model": "openai/gpt-oss-120b",
+ "tried": 1,
+ "planned": 1,
+ "solved": 1,
+ "scores": [
+  {
+   "id": "cart-quantity",
+   "kind": "code",
+   "solved": true,
+   "wrongFix": false,
+   "outcome": {
+    "status": "fix_ready",
+    "cause": "The cart subtotal function ignored the quantity of each item, so the total charge was calculated as price × 1 for each product. This caused customers buying multiple items (e.g., 3 caps) to be under‑charged.",
+    "diff": "diff --git a/src/cart.ts b/src/cart.ts\nindex 4531d44..6d50f3e 100644\n--- a/src/cart.ts\n+++ b/src/cart.ts\n@@ -1,5 +1,5 @@\n export type Item = { id: string; price: number; qty: number };\n \n export function subtotal(items: Item[]): number {\n-  return items.reduce((sum, item) => sum + item.price, 0);\n+  return items.reduce((sum, item) => sum + item.price * item.qty, 0);\n }\nwarning: in the working copy of 'a/src/cart.ts', LF will be replaced by CRLF the next time Git touches it\nwarning: in the working copy of 'b/src/cart.ts', LF will be replaced by CRLF the next time Git touches it\n",
+    "files": [
+     {
+      "path": "src/cart.ts",
+      "before": "export type Item = { id: string; price: number; qty: number };\n\nexport function subtotal(items: Item[]): number {\n  return items.reduce((sum, item) => sum + item.price, 0);\n}\n",
+      "after": "export type Item = { id: string; price: number; qty: number };\n\nexport function subtotal(items: Item[]): number {\n  return items.reduce((sum, item) => sum + item.price * item.qty, 0);\n}\n"
+     }
+    ],
+    "steps": 11,
+    "tokens": 16156
+   }
+  }
+ ]
+}
