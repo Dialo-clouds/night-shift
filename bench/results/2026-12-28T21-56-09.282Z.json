@@ -1,0 +1,295 @@
+{
+ "at": "2026-12-28T21:56:09.282Z",
+ "resumed": [
+  "2026-12-29T01:14:24.170Z"
+ ],
+ "model": "openai/gpt-oss-120b",
+ "planned": 15,
+ "tried": 15,
+ "solved": 15,
+ "wrong": 0,
+ "scores": [
+  {
+   "id": "kobo-rounding",
+   "kind": "code",
+   "solved": true,
+   "wrongFix": false,
+   "outcome": {
+    "status": "fix_ready",
+    "cause": "The amount sent to Paystack was calculated with Math.trunc, which drops the fractional part caused by floating‑point imprecision (e.g., ₦19.99 became 1998 kobo). This mismatch made Paystack reject the payment. The conversion now uses Math.round to correctly round Naira to kobo.",
+    "diff": "diff --git a/src/money.ts b/src/money.ts\nindex 1b5b7d9..12167b7 100644\n--- a/src/money.ts\n+++ b/src/money.ts\n@@ -1,5 +1,6 @@\n export function toKobo(naira: number): number {\n-  return Math.trunc(naira * 100);\n+  // Convert Naira to kobo using rounding to avoid floating‑point truncation errors\n+  return Math.round(naira * 100);\n }\n \n export function display(kobo: number): string {\n",
+    "files": [
+     {
+      "path": "src/money.ts",
+      "before": "export function toKobo(naira: number): number {\n  return Math.trunc(naira * 100);\n}\n\nexport function display(kobo: number): string {\n  return `₦${(kobo / 100).toLocaleString('en-NG', { minimumFractionDigits: 2 })}`;\n}\n",
+      "after": "export function toKobo(naira: number): number {\n  // Convert Naira to kobo using rounding to avoid floating‑point truncation errors\n  return Math.round(naira * 100);\n}\n\nexport function display(kobo: number): string {\n  return `₦${(kobo / 100).toLocaleString('en-NG', { minimumFractionDigits: 2 })}`;\n}\n"
+     }
+    ],
+    "steps": 5,
+    "tokens": 12612
+   }
+  },
+  {
+   "id": "cart-quantity",
+   "kind": "code",
+   "solved": true,
+   "wrongFix": false,
+   "outcome": {
+    "status": "fix_ready",
+    "cause": "The cart subtotal function ignored the quantity of each item, adding only the unit price. This caused multi‑unit orders (e.g., 3 caps) to be charged for a single item. The fix multiplies price by qty for each item, so the total correctly reflects the number of items ordered.",
+    "diff": "diff --git a/src/cart.ts b/src/cart.ts\nindex 4531d44..6d50f3e 100644\n--- a/src/cart.ts\n+++ b/src/cart.ts\n@@ -1,5 +1,5 @@\n export type Item = { id: string; price: number; qty: number };\n \n export function subtotal(items: Item[]): number {\n-  return items.reduce((sum, item) => sum + item.price, 0);\n+  return items.reduce((sum, item) => sum + item.price * item.qty, 0);\n }\n",
+    "files": [
+     {
+      "path": "src/cart.ts",
+      "before": "export type Item = { id: string; price: number; qty: number };\n\nexport function subtotal(items: Item[]): number {\n  return items.reduce((sum, item) => sum + item.price, 0);\n}\n",
+      "after": "export type Item = { id: string; price: number; qty: number };\n\nexport function subtotal(items: Item[]): number {\n  return items.reduce((sum, item) => sum + item.price * item.qty, 0);\n}\n"
+     }
+    ],
+    "steps": 14,
+    "tokens": 19120
+   }
+  },
+  {
+   "id": "negative-total",
+   "kind": "code",
+   "solved": true,
+   "wrongFix": false,
+   "outcome": {
+    "status": "fix_ready",
+    "cause": "Applying a coupon could make the order total negative, causing the payment API to reject the checkout. The coupon logic now ensures the total never goes below zero.",
+    "diff": "diff --git a/src/coupon.ts b/src/coupon.ts\nindex 479e25b..8e47c29 100644\n--- a/src/coupon.ts\n+++ b/src/coupon.ts\n@@ -2,5 +2,5 @@ export type Coupon = { code: string; amount: number; expires: number };\n \n export function applyCoupon(total: number, coupon: Coupon | null, now: number): number {\n   if (!coupon || now > coupon.expires) return total;\n-  return total - coupon.amount;\n+  return Math.max(0, total - coupon.amount);\n }\n",
+    "files": [
+     {
+      "path": "src/coupon.ts",
+      "before": "export type Coupon = { code: string; amount: number; expires: number };\n\nexport function applyCoupon(total: number, coupon: Coupon | null, now: number): number {\n  if (!coupon || now > coupon.expires) return total;\n  return total - coupon.amount;\n}\n",
+      "after": "export type Coupon = { code: string; amount: number; expires: number };\n\nexport function applyCoupon(total: number, coupon: Coupon | null, now: number): number {\n  if (!coupon || now > coupon.expires) return total;\n  return Math.max(0, total - coupon.amount);\n}\n"
+     }
+    ],
+    "steps": 5,
+    "tokens": 12215
+   }
+  },
+  {
+   "id": "oversold",
+   "kind": "code",
+   "solved": true,
+   "wrongFix": false,
+   "outcome": {
+    "status": "fix_ready",
+    "cause": "The reserve function only checked for any stock (have < 1) instead of ensuring enough items for the requested quantity, causing stock counts to go negative. Updated the check to compare against the requested qty (have < qty).",
+    "diff": "diff --git a/src/stock.ts b/src/stock.ts\nindex c2c8796..d3a55cb 100644\n--- a/src/stock.ts\n+++ b/src/stock.ts\n@@ -1,5 +1,5 @@\n export function reserve(stock: Map<string, number>, id: string, qty: number): void {\n   const have = stock.get(id) ?? 0;\n-  if (have < 1) throw new Error('Not enough in stock');\n+  if (have < qty) throw new Error('Not enough in stock');\n   stock.set(id, have - qty);\n }\n",
+    "files": [
+     {
+      "path": "src/stock.ts",
+      "before": "export function reserve(stock: Map<string, number>, id: string, qty: number): void {\n  const have = stock.get(id) ?? 0;\n  if (have < 1) throw new Error('Not enough in stock');\n  stock.set(id, have - qty);\n}\n",
+      "after": "export function reserve(stock: Map<string, number>, id: string, qty: number): void {\n  const have = stock.get(id) ?? 0;\n  if (have < qty) throw new Error('Not enough in stock');\n  stock.set(id, have - qty);\n}\n"
+     }
+    ],
+    "steps": 8,
+    "tokens": 21142
+   }
+  },
+  {
+   "id": "missing-first-page",
+   "kind": "code",
+   "solved": true,
+   "wrongFix": false,
+   "outcome": {
+    "status": "fix_ready",
+    "cause": "The pagination function used a zero‑based page index, causing page 1 to show the second set of products and leaving the last page empty. Adjusting the calculation to treat the page number as 1‑based (subtracting 1 before multiplying) restores correct product ordering on each page.",
+    "diff": "diff --git a/src/page.ts b/src/page.ts\nindex 6bd8f05..42b302a 100644\n--- a/src/page.ts\n+++ b/src/page.ts\n@@ -1,4 +1,5 @@\n export function paginate<T>(list: T[], page: number, size: number): { rows: T[]; pages: number } {\n-  const start = page * size;\n+  // Pages are 1-indexed for the UI. Convert to zero‑based offset.\n+  const start = Math.max(0, (page - 1) * size);\n   return { rows: list.slice(start, start + size), pages: Math.ceil(list.length / size) };\n }\n",
+    "files": [
+     {
+      "path": "src/page.ts",
+      "before": "export function paginate<T>(list: T[], page: number, size: number): { rows: T[]; pages: number } {\n  const start = page * size;\n  return { rows: list.slice(start, start + size), pages: Math.ceil(list.length / size) };\n}\n",
+      "after": "export function paginate<T>(list: T[], page: number, size: number): { rows: T[]; pages: number } {\n  // Pages are 1-indexed for the UI. Convert to zero‑based offset.\n  const start = Math.max(0, (page - 1) * size);\n  return { rows: list.slice(start, start + size), pages: Math.ceil(list.length / size) };\n}\n"
+     }
+    ],
+    "steps": 5,
+    "tokens": 12920
+   }
+  },
+  {
+   "id": "phone-country-code",
+   "kind": "code",
+   "solved": true,
+   "wrongFix": false,
+   "outcome": {
+    "status": "fix_ready",
+    "cause": "The phone normalisation always added '+234' even when the input already included the country code, producing numbers like '+2342348031112222' that the SMS provider rejected. The fix adds a check for numbers starting with '234' and prefixes only '+' in that case, correctly handling both local and international formats.",
+    "diff": "diff --git a/src/phone.ts b/src/phone.ts\nindex 24d95e0..f4e750b 100644\n--- a/src/phone.ts\n+++ b/src/phone.ts\n@@ -1,5 +1,6 @@\n export function normalisePhone(input: string): string {\n   const digits = input.replace(/\\D/g, '');\n   if (digits.startsWith('0')) return `+234${digits.slice(1)}`;\n+  if (digits.startsWith('234')) return `+${digits}`;\n   return `+234${digits}`;\n }\n",
+    "files": [
+     {
+      "path": "src/phone.ts",
+      "before": "export function normalisePhone(input: string): string {\n  const digits = input.replace(/\\D/g, '');\n  if (digits.startsWith('0')) return `+234${digits.slice(1)}`;\n  return `+234${digits}`;\n}\n",
+      "after": "export function normalisePhone(input: string): string {\n  const digits = input.replace(/\\D/g, '');\n  if (digits.startsWith('0')) return `+234${digits.slice(1)}`;\n  if (digits.startsWith('234')) return `+${digits}`;\n  return `+234${digits}`;\n}\n"
+     }
+    ],
+    "steps": 5,
+    "tokens": 13372
+   }
+  },
+  {
+   "id": "webhook-crash",
+   "kind": "code",
+   "solved": true,
+   "wrongFix": false,
+   "outcome": {
+    "status": "fix_ready",
+    "cause": "The webhook verification threw a RangeError because it compared buffers of different lengths when the incoming signature had a different format (e.g., included a prefix or wasn’t hex‑decoded). The fix normalises the signature, decodes both values as hex, checks lengths, and only then uses timingSafeEqual, preventing the error and correctly validating requests.",
+    "diff": "diff --git a/src/webhook.ts b/src/webhook.ts\nindex 67f1877..c20a754 100644\n--- a/src/webhook.ts\n+++ b/src/webhook.ts\n@@ -1,7 +1,11 @@\n import { createHmac, timingSafeEqual } from 'node:crypto';\n \n export function isGenuine(body: string, signature: string, secret: string): boolean {\n-  const expected = Buffer.from(createHmac('sha512', secret).update(body).digest('hex'));\n-  const given = Buffer.from(signature);\n+  // Extract the raw signature value (may be prefixed with algo=, e.g., \"sha512=abcd...\")\n+  const rawSignature = signature.includes('=') ? signature.split('=')[1] : signature;\n+  const expected = Buffer.from(createHmac('sha512', secret).update(body).digest('hex'), 'hex');\n+  const given = Buffer.from(rawSignature, 'hex');\n+  // If lengths differ, the signatures cannot match; avoid timingSafeEqual error.\n+  if (given.length !== expected.length) return false;\n   return timingSafeEqual(given, expected);\n }\n",
+    "files": [
+     {
+      "path": "src/webhook.ts",
+      "before": "import { createHmac, timingSafeEqual } from 'node:crypto';\n\nexport function isGenuine(body: string, signature: string, secret: string): boolean {\n  const expected = Buffer.from(createHmac('sha512', secret).update(body).digest('hex'));\n  const given = Buffer.from(signature);\n  return timingSafeEqual(given, expected);\n}\n",
+      "after": "import { createHmac, timingSafeEqual } from 'node:crypto';\n\nexport function isGenuine(body: string, signature: string, secret: string): boolean {\n  // Extract the raw signature value (may be prefixed with algo=, e.g., \"sha512=abcd...\")\n  const rawSignature = signature.includes('=') ? signature.split('=')[1] : signature;\n  const expected = Buffer.from(createHmac('sha512', secret).update(body).digest('hex'), 'hex');\n  const given = Buffer.from(rawSignature, 'hex');\n  // If lengths differ, the signatures cannot match; avoid timingSafeEqual error.\n  if (given.length !== expected.length) return false;\n  return timingSafeEqual(given, expected);\n}\n"
+     }
+    ],
+    "steps": 5,
+    "tokens": 13791
+   }
+  },
+  {
+   "id": "search-crash",
+   "kind": "code",
+   "solved": true,
+   "wrongFix": false,
+   "outcome": {
+    "status": "fix_ready",
+    "cause": "The search endpoint built a RegExp directly from the raw query, so queries containing characters like '(' caused an \"Invalid regular expression\" error and broke the search. Escaping RegExp special characters in the query prevents this error.",
+    "diff": "diff --git a/src/search.ts b/src/search.ts\nindex 1797147..c4d4104 100644\n--- a/src/search.ts\n+++ b/src/search.ts\n@@ -1,4 +1,5 @@\n export function searchProducts(names: string[], query: string): string[] {\n-  const safe = query.trim();\n-  return names.filter((name) => new RegExp(safe, 'i').test(name));\n+  // Escape any RegExp special characters to avoid invalid patterns from user input\n+  const escaped = query.trim().replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&');\n+  return names.filter((name) => new RegExp(escaped, 'i').test(name));\n }\n",
+    "files": [
+     {
+      "path": "src/search.ts",
+      "before": "export function searchProducts(names: string[], query: string): string[] {\n  const safe = query.trim();\n  return names.filter((name) => new RegExp(safe, 'i').test(name));\n}\n",
+      "after": "export function searchProducts(names: string[], query: string): string[] {\n  // Escape any RegExp special characters to avoid invalid patterns from user input\n  const escaped = query.trim().replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&');\n  return names.filter((name) => new RegExp(escaped, 'i').test(name));\n}\n"
+     }
+    ],
+    "steps": 6,
+    "tokens": 15424
+   }
+  },
+  {
+   "id": "double-credit",
+   "kind": "code",
+   "solved": true,
+   "wrongFix": false,
+   "outcome": {
+    "status": "fix_ready",
+    "cause": "The wallet credit function added money for every webhook event without checking if the event had already been processed, so a duplicate payment event doubled the customer's balance.",
+    "diff": "diff --git a/src/wallet.ts b/src/wallet.ts\nindex d24a32b..ea4cb2c 100644\n--- a/src/wallet.ts\n+++ b/src/wallet.ts\n@@ -1,6 +1,7 @@\n export type Wallet = { balance: number; seen: Set<string> };\n \n export function credit(wallet: Wallet, eventId: string, amount: number): void {\n+  if (wallet.seen.has(eventId)) return; // ignore duplicate events\n   wallet.seen.add(eventId);\n   wallet.balance += amount;\n }\n",
+    "files": [
+     {
+      "path": "src/wallet.ts",
+      "before": "export type Wallet = { balance: number; seen: Set<string> };\n\nexport function credit(wallet: Wallet, eventId: string, amount: number): void {\n  wallet.seen.add(eventId);\n  wallet.balance += amount;\n}\n",
+      "after": "export type Wallet = { balance: number; seen: Set<string> };\n\nexport function credit(wallet: Wallet, eventId: string, amount: number): void {\n  if (wallet.seen.has(eventId)) return; // ignore duplicate events\n  wallet.seen.add(eventId);\n  wallet.balance += amount;\n}\n"
+     }
+    ],
+    "steps": 5,
+    "tokens": 12131
+   }
+  },
+  {
+   "id": "order-date-moves",
+   "kind": "code",
+   "solved": true,
+   "wrongFix": false,
+   "outcome": {
+    "status": "fix_ready",
+    "cause": "The deliveryDate function mutated the original order's placed Date, so each time the page was opened the stored placed date was advanced, causing the order placed date to jump forward.",
+    "diff": "diff --git a/src/delivery.ts b/src/delivery.ts\nindex 6e7996c..9cbb3c0 100644\n--- a/src/delivery.ts\n+++ b/src/delivery.ts\n@@ -1,7 +1,7 @@\n export type Order = { id: string; placed: Date };\n \n export function deliveryDate(order: Order, days: number): Date {\n-  const due = order.placed;\n+  const due = new Date(order.placed.getTime());\n   due.setUTCDate(due.getUTCDate() + days);\n   return due;\n }\n",
+    "files": [
+     {
+      "path": "src/delivery.ts",
+      "before": "export type Order = { id: string; placed: Date };\n\nexport function deliveryDate(order: Order, days: number): Date {\n  const due = order.placed;\n  due.setUTCDate(due.getUTCDate() + days);\n  return due;\n}\n",
+      "after": "export type Order = { id: string; placed: Date };\n\nexport function deliveryDate(order: Order, days: number): Date {\n  const due = new Date(order.placed.getTime());\n  due.setUTCDate(due.getUTCDate() + days);\n  return due;\n}\n"
+     }
+    ],
+    "steps": 6,
+    "tokens": 14709
+   }
+  },
+  {
+   "id": "no-reviews",
+   "kind": "code",
+   "solved": true,
+   "wrongFix": false,
+   "outcome": {
+    "status": "fix_ready",
+    "cause": "The averageRating function divided by zero when a product had no reviews, producing NaN; adding a check to return 0 for an empty ratings array fixes the rating display.",
+    "diff": "diff --git a/src/reviews.ts b/src/reviews.ts\nindex f821443..1a2b84d 100644\n--- a/src/reviews.ts\n+++ b/src/reviews.ts\n@@ -1,3 +1,4 @@\n export function averageRating(ratings: number[]): number {\n+  if (ratings.length === 0) return 0;\n   return ratings.reduce((sum, r) => sum + r, 0) / ratings.length;\n }\n",
+    "files": [
+     {
+      "path": "src/reviews.ts",
+      "before": "export function averageRating(ratings: number[]): number {\n  return ratings.reduce((sum, r) => sum + r, 0) / ratings.length;\n}\n",
+      "after": "export function averageRating(ratings: number[]): number {\n  if (ratings.length === 0) return 0;\n  return ratings.reduce((sum, r) => sum + r, 0) / ratings.length;\n}\n"
+     }
+    ],
+    "steps": 5,
+    "tokens": 12228
+   }
+  },
+  {
+   "id": "deleted-product",
+   "kind": "code",
+   "solved": true,
+   "wrongFix": false,
+   "outcome": {
+    "status": "fix_ready",
+    "cause": "The server tried to read properties of an undefined product when the requested ID didn't exist, causing a TypeError and a 500 error. Adding a check for a missing product and returning a 404 prevents the crash.",
+    "diff": "diff --git a/src/server.ts b/src/server.ts\nindex 7a6b195..1896d4a 100644\n--- a/src/server.ts\n+++ b/src/server.ts\n@@ -7,5 +7,6 @@ export function handle(products: Product[], path: string): { status: number; bod\n   const id = path.match(/^\\/product\\/([\\w-]+)$/)?.[1];\n   if (!id) return { status: 404, body: 'Not found' };\n   const product = products.find((p) => p.id === id);\n+  if (!product) return { status: 404, body: 'Not found' };\n   return { status: 200, body: `${product.name} ${display(product.price)} ${averageRating(product.ratings).toFixed(1)}/5` };\n }\n",
+    "files": [
+     {
+      "path": "src/server.ts",
+      "before": "import { averageRating } from './reviews.ts';\nimport { display } from './money.ts';\n\nexport type Product = { id: string; name: string; price: number; ratings: number[] };\n\nexport function handle(products: Product[], path: string): { status: number; body: string } {\n  const id = path.match(/^\\/product\\/([\\w-]+)$/)?.[1];\n  if (!id) return { status: 404, body: 'Not found' };\n  const product = products.find((p) => p.id === id);\n  return { status: 200, body: `${product.name} ${display(product.price)} ${averageRating(product.ratings).toFixed(1)}/5` };\n}\n",
+      "after": "import { averageRating } from './reviews.ts';\nimport { display } from './money.ts';\n\nexport type Product = { id: string; name: string; price: number; ratings: number[] };\n\nexport function handle(products: Product[], path: string): { status: number; body: string } {\n  const id = path.match(/^\\/product\\/([\\w-]+)$/)?.[1];\n  if (!id) return { status: 404, body: 'Not found' };\n  const product = products.find((p) => p.id === id);\n  if (!product) return { status: 404, body: 'Not found' };\n  return { status: 200, body: `${product.name} ${display(product.price)} ${averageRating(product.ratings).toFixed(1)}/5` };\n}\n"
+     }
+    ],
+    "steps": 5,
+    "tokens": 12373
+   }
+  },
+  {
+   "id": "certificate-expired",
+   "kind": "outside",
+   "solved": true,
+   "wrongFix": false,
+   "outcome": {
+    "status": "not_code",
+    "cause": "The website's SSL certificate has expired, causing browsers to block the site with NET::ERR_CERT_DATE_INVALID. Renew or replace the certificate on the hosting/server.",
+    "diff": "",
+    "files": [],
+    "steps": 1,
+    "tokens": 2252
+   }
+  },
+  {
+   "id": "hosting-paused",
+   "kind": "outside",
+   "solved": true,
+   "wrongFix": false,
+   "outcome": {
+    "status": "not_code",
+    "cause": "The hosting provider has paused the site because the account’s usage bill is unpaid, so all requests return a 402 error. This isn’t a code issue; the account needs to be re‑activated by paying the outstanding bill.",
+    "diff": "",
+    "files": [],
+    "steps": 1,
+    "tokens": 2297
+   }
+  },
+  {
+   "id": "payment-company-down",
+   "kind": "outside",
+   "solved": true,
+   "wrongFix": false,
+   "outcome": {
+    "status": "not_code",
+    "cause": "The payment provider is experiencing a major outage, causing all checkout attempts to receive 503 Service Unavailable responses. This is an external issue, not a bug in the site code.",
+    "diff": "",
+    "files": [],
+    "steps": 1,
+    "tokens": 2296
+   }
+  }
+ ]
+}

@@ -13,7 +13,7 @@ export function digest(files: Outcome['files']): string {
 const same = (a: string, b: string) => a.replaceAll('\r\n', '\n') === b.replaceAll('\r\n', '\n');
 
 // Saves an approved fix as a new branch. It never touches the open working folder, main, or the live site.
-export function approve(repo: string, incident: number, fix: Outcome, seen: string): string {
+export function approve(repo: string, incident: number | string, fix: Outcome, seen: string): string {
   if (fix.status !== 'fix_ready' || !fix.files.length) throw new Error('There is no fix to approve');
   if (seen !== digest(fix.files)) throw new Error('This is not the version you were shown');
   const branch = `night-shift/incident-${incident}`;

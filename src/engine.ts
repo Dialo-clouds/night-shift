@@ -1,19 +1,8 @@
-import { execFileSync } from 'node:child_process';
-import { investigate } from './agent.ts';
 import { approve } from './approve.ts';
 import { checkSite, type Result, type Site } from './check.ts';
 import type { Model } from './llm.ts';
+import { repairSite } from './repair.ts';
 import type { Decision, Incident, Store } from './store.ts';
-import { Workspace } from './workspace.ts';
-
-// File names and titles only: old commits could contain secrets.
-function recentCommits(repo: string): string {
-  try {
-    return execFileSync('git', ['log', '-5', '--stat', '--format=%n%h %s'], { cwd: repo, encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }).slice(0, 2000);
-  } catch {
-    return 'Not available';
-  }
-}
 
 export class Engine {
   sites: Site[];
@@ -55,13 +44,7 @@ export class Engine {
 
   private async investigateOne(incident: Incident, repo: string) {
     const site = this.sites.find((s) => s.id === incident.site)!;
-    const ws = new Workspace(repo);
-    try {
-      const report = `Address: ${site.url}\nProblem: ${incident.reason}\nStart of the page:\n${incident.page || '(nothing came back)'}\n\nLatest commits:\n${recentCommits(repo)}`;
-      this.store.saveFix(incident.id, await investigate(ws, report, this.model!), Date.now());
-    } finally {
-      ws.dispose();
-    }
+    this.store.saveFix(incident.id, await repairSite(repo, { url: site.url, reason: incident.reason, page: incident.page }, this.model!), Date.now());
   }
 
   decide(id: number, decision: Decision, seen: string): string | null {

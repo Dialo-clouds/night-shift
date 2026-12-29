@@ -7,22 +7,27 @@
     "node": ">=24"
   },
   "scripts": {
-    "test": "node --test \"test/*.test.ts\"",
-    "typecheck": "tsc --noEmit",
+    "test": "node --test \"test/*.test.ts\" && vitest run",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p convex",
     "start": "node --env-file-if-exists=.env src/main.ts",
     "practice": "node --env-file-if-exists=.env src/practice.ts",
     "connector": "node src/connector.ts",
+    "worker": "node --env-file-if-exists=.env src/cloud.ts",
     "watch": "node --env-file-if-exists=.env src/watch.ts",
     "check": "node --env-file-if-exists=.env src/watch.ts --once",
     "bench": "node --env-file-if-exists=.env bench/run.ts"
   },
   "devDependencies": {
+    "@edge-runtime/vm": "^5.0.0",
     "@modelcontextprotocol/client": "^2.6.0",
     "@types/node": "^24",
-    "typescript": "^5.9"
+    "convex-test": "^0.0.76",
+    "typescript": "^5.9",
+    "vitest": "^5.1.2"
   },
   "dependencies": {
     "@modelcontextprotocol/server": "^2.6.0",
+    "convex": "^1.52.0",
     "zod": "^4.6.7"
   }
 }

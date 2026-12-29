@@ -12,6 +12,8 @@ const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 export function groq(key: string, model: string, maxWait = 65): Model {
   let next = 0;
   return async (messages, tools) => {
+    let offline = 0;
+    let waited = 0;
     for (let attempt = 0; ; attempt++) {
       // The free plan allows 10 requests a minute.
       if (next > Date.now()) await pause(next - Date.now());
@@ -21,13 +23,23 @@ export function groq(key: string, model: string, maxWait = 65): Model {
         headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
         body: JSON.stringify({ model, messages, tools, tool_choice: 'auto', temperature: 0 }),
         signal: AbortSignal.timeout(60_000),
-      });
+      }).then(async (r) => ({ ok: r.ok, status: r.status, headers: r.headers, raw: await r.text() })).catch((error: Error) => error);
+      if (res instanceof Error) {
+        // The connection dropped, which says nothing about the AI service. Wait longer each time, up to maxWait in total.
+        const wait = Math.min(5 * 2 ** offline, 120);
+        offline++;
+        waited += wait;
+        if (waited > maxWait) throw new Error(`Could not reach the AI service: ${res.message}`);
+        attempt--;
+        await pause(wait * 1000);
+        continue;
+      }
+      const { raw } = res;
       if (res.ok) {
-        const body = await res.json() as { choices: { message: Reply['message'] }[]; usage: { total_tokens: number } };
+        const body = JSON.parse(raw) as { choices: { message: Reply['message'] }[]; usage: { total_tokens: number } };
         const { content, tool_calls } = body.choices[0]!.message;
         return { message: { role: 'assistant', content: content ?? null, ...(tool_calls ? { tool_calls } : {}) }, tokens: body.usage.total_tokens };
       }
-      const raw = await res.text();
       // The model wrote a broken tool call. Hand it back as plain words so the agent can ask again.
       if (res.status === 400 && raw.includes('tool_use_failed')) return { message: { role: 'assistant', content: 'My last tool call was not valid.' }, tokens: 0 };
       const detail = raw.slice(0, 300);

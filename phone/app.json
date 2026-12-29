@@ -1,0 +1,37 @@
+{
+  "expo": {
+    "name": "Night Shift",
+    "slug": "night-shift",
+    "scheme": "nightshift",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#0E1420",
+    "plugins": [
+      "expo-secure-store",
+      "expo-status-bar",
+      [
+        "expo-notifications",
+        {
+          "color": "#F2B84B",
+          "icon": "./assets/notification.png"
+        }
+      ]
+    ],
+    "android": {
+      "package": "app.nightshift.phone",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "monochromeImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#0E1420"
+      }
+    },
+    "icon": "./assets/icon.png",
+    "extra": {
+      "eas": {
+        "projectId": "4111e165-6da9-4900-a868-0b8230ceffe8"
+      }
+    },
+    "owner": "dialo"
+  }
+}
